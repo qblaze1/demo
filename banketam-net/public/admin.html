@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Панель администратора — Банкетам.Нет</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="admin-body">
+
+  <nav class="navbar navbar-admin">
+    <div class="container">
+      <a href="/" class="navbar-brand">🥂 Банкетам.Нет</a>
+      <div class="navbar-menu">
+        <span style="color:rgba(255,255,255,.7);font-size:.85rem">
+          🛡️ <span id="adminName">Администратор</span>
+        </span>
+        <button id="logoutBtn" class="btn btn-outline btn-sm"
+                style="border-color:rgba(255,255,255,.4);color:#fff">
+          🚪 Выйти
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="admin-layout">
+
+    <aside class="sidebar">
+      <a href="admin.html" class="sidebar-link active">📋 Все заявки</a>
+      <a href="admin.html?status=new" class="sidebar-link">
+        🔔 Новые
+        <span class="sidebar-badge" id="newBadge" style="display:none">0</span>
+      </a>
+      <a href="admin.html?status=appointed" class="sidebar-link">📅 Назначенные</a>
+      <a href="admin.html?status=completed" class="sidebar-link">✅ Завершённые</a>
+    </aside>
+
+    <main class="admin-main">
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon si-blue">📋</div>
+          <div>
+            <div class="stat-num" id="statTotal" data-val="0">0</div>
+            <div class="stat-label">Всего заявок</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon si-cyan">🔔</div>
+          <div>
+            <div class="stat-num" id="statNew" data-val="0">0</div>
+            <div class="stat-label">Новых</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon si-yell">📅</div>
+          <div>
+            <div class="stat-num" id="statAppointed" data-val="0">0</div>
+            <div class="stat-label">Назначено</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon si-green">✅</div>
+          <div>
+            <div class="stat-num" id="statCompleted" data-val="0">0</div>
+            <div class="stat-label">Завершено</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="adminAlert"></div>
+
+      <div class="filters-bar">
+        <form id="filterForm">
+          <div class="filters-row">
+            <div class="form-group">
+              <input type="text" id="filterSearch" class="form-control"
+                     placeholder="Поиск по ФИО, логину, email...">
+            </div>
+            <div class="form-group">
+              <select id="filterStatus" class="form-control">
+                <option value="">Все статусы</option>
+                <option value="new">Новая</option>
+                <option value="appointed">Банкет назначен</option>
+                <option value="completed">Банкет завершен</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <select id="filterVenue" class="form-control">
+                <option value="">Все помещения</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary">🔍 Найти</button>
+            <button type="button" id="resetBtn" class="btn btn-outline">❌ Сброс</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="table-box">
+        <div class="table-box-head">
+          <h2>Заявки <span id="tableCounter" style="font-weight:400;color:var(--gray)"></span></h2>
+        </div>
+
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th data-sort="id">№ <i class="sort-icon">⬍</i></th>
+                <th data-sort="full_name">Клиент <i class="sort-icon">⬍</i></th>
+                <th>Помещение</th>
+                <th data-sort="banquet_date">Дата <i class="sort-icon">⬍</i></th>
+                <th>Оплата</th>
+                <th data-sort="status">Статус <i class="sort-icon">⬍</i></th>
+                <th>Действия</th>
+              </tr>
+            </thead>
+            <tbody id="bookingsList">
+              <tr>
+                <td colspan="7">
+                  <div class="loader-wrap"><div class="loader"></div></div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div id="noData" class="empty" style="display:none">
+          <div style="font-size:3rem;opacity:.3;margin-bottom:16px">📭</div>
+          <h3>Заявок не найдено</h3>
+          <p>Попробуйте изменить параметры поиска</p>
+        </div>
+
+        <div id="pagination" class="pagination"></div>
+      </div>
+
+    </main>
+  </div>
+
+  <div class="overlay" id="statusOverlay">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>✏️ Изменить статус заявки</h3>
+        <button class="modal-close" id="closeModal">❌</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-info" id="modalInfo"></p>
+        <div class="status-opts">
+          <label class="status-opt">
+            <input type="radio" name="newStatus" value="new">
+            <span class="badge badge-info">🔔 Новая</span>
+          </label>
+          <label class="status-opt">
+            <input type="radio" name="newStatus" value="appointed">
+            <span class="badge badge-warning">📅 Банкет назначен</span>
+          </label>
+          <label class="status-opt">
+            <input type="radio" name="newStatus" value="completed">
+            <span class="badge badge-success">✅ Банкет завершен</span>
+          </label>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-primary" id="saveStatus">💾 Сохранить</button>
+          <button class="btn btn-outline" id="cancelModal">Отмена</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/main.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

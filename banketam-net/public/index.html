@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Банкетам.Нет — Бронирование банкетных залов</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <nav class="navbar">
+    <div class="container">
+      <a href="/" class="navbar-brand">
+        🥂 Банкетам.Нет
+      </a>
+      <div class="navbar-menu" id="navMenu"></div>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div class="hero-content">
+      <h1 class="fade-in">Идеальное место для вашего банкета</h1>
+      <p class="fade-in">Выбирайте из широкого ассортимента помещений и бронируйте онлайн</p>
+      <div id="heroBtns" class="fade-in"></div>
+    </div>
+  </section>
+
+  <section class="slider-section">
+    <div class="container">
+      <h2 class="section-title">Наши помещения</h2>
+      <div class="slider">
+        <div class="slider-wrapper">
+          <div class="slide">
+            <img src="images/slide1.jpg" alt="Банкетный зал">
+            <div class="slide-caption">
+              <h3>Банкетный зал</h3>
+              <p>До 150 гостей</p>
+            </div>
+          </div>
+          <div class="slide">
+            <img src="images/slide2.jpg" alt="Ресторан">
+            <div class="slide-caption">
+              <h3>Ресторан</h3>
+              <p>До 80 гостей</p>
+            </div>
+          </div>
+          <div class="slide">
+            <img src="images/slide3.jpg" alt="Летняя веранда">
+            <div class="slide-caption">
+              <h3>Летняя веранда</h3>
+              <p>До 60 гостей</p>
+            </div>
+          </div>
+          <div class="slide">
+            <img src="images/slide4.jpg" alt="Закрытая веранда">
+            <div class="slide-caption">
+              <h3>Закрытая веранда</h3>
+              <p>До 50 гостей</p>
+            </div>
+          </div>
+        </div>
+        <button class="slider-btn slider-prev" aria-label="Назад">&#9664;</button>
+        <button class="slider-btn slider-next" aria-label="Вперёд">&#9654;</button>
+        <div class="slider-dots"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="venues-section">
+    <div class="container">
+      <h2 class="section-title">Доступные залы</h2>
+      <div class="venues-grid" id="venuesGrid">
+        <div class="loader-wrap" style="grid-column:1/-1">
+          <div class="loader"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section style="padding:60px 0; background:#fff;">
+    <div class="container">
+      <h2 class="section-title">Почему выбирают нас</h2>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:24px; margin-top:40px;">
+        <div class="venue-card">
+          <div class="venue-icon">⭐</div>
+          <h3>Лучшие залы</h3>
+          <p>4 уникальных помещения на любой вкус и бюджет</p>
+        </div>
+        <div class="venue-card">
+          <div class="venue-icon">🖱️</div>
+          <h3>Онлайн бронирование</h3>
+          <p>Оформите заявку за 2 минуты не выходя из дома</p>
+        </div>
+        <div class="venue-card">
+          <div class="venue-icon">🎧</div>
+          <h3>Поддержка 24/7</h3>
+          <p>Наши менеджеры всегда готовы помочь</p>
+        </div>
+        <div class="venue-card">
+          <div class="venue-icon">🛡️</div>
+          <h3>Надёжность</h3>
+          <p>Более 500 успешных банкетов проведено</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container">
+      <p>🥂 &copy; 2024 Банкетам.Нет. Все права защищены.</p>
+      <p style="margin-top:8px">
+        📞 +7(800)000-00-00 &nbsp;|&nbsp; 📧 info@banketam.net
+      </p>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+
+      const navMenu  = document.getElementById('navMenu');
+      const heroBtns = document.getElementById('heroBtns');
+      const user     = await getMe();
+
+      if (user) {
+        navMenu.innerHTML = `
+          <a href="/cabinet.html" class="btn btn-outline btn-sm">👤 Кабинет</a>
+          ${user.role === 'admin' ? `<a href="/admin.html" class="btn btn-warning btn-sm">⚙️ Панель</a>` : ''}
+          <button id="logoutBtn" class="btn btn-danger btn-sm">🚪 Выйти</button>
+        `;
+        heroBtns.innerHTML = `
+          <a href="/booking.html" class="btn btn-primary btn-lg anim-bounce">📅 Забронировать сейчас</a>
+          <a href="/cabinet.html" class="btn btn-outline btn-lg" style="border-color:#fff;color:#fff;margin-left:12px">🕐 Мои заявки</a>
+        `;
+        document.getElementById('logoutBtn')?.addEventListener('click', async () => {
+          await api.post('/api/auth/logout');
+          window.location.reload();
+        });
+      } else {
+        navMenu.innerHTML = `
+          <a href="/login.html" class="btn btn-outline btn-sm">🔑 Войти</a>
+          <a href="/register.html" class="btn btn-primary btn-sm">➕ Регистрация</a>
+        `;
+        heroBtns.innerHTML = `
+          <a href="/register.html" class="btn btn-primary btn-lg anim-bounce">⭐ Начать бронирование</a>
+          <a href="/login.html" class="btn btn-outline btn-lg" style="border-color:#fff;color:#fff;margin-left:12px">🔑 Войти</a>
+        `;
+      }
+
+      const grid = document.getElementById('venuesGrid');
+      const { ok, data } = await api.get('/api/bookings/venues');
+
+      if (!ok) {
+        grid.innerHTML = `<div class="alert alert-danger" style="grid-column:1/-1">Не удалось загрузить помещения</div>`;
+        return;
+      }
+
+      const icons = ['🚪', '🍽️', '☀️', '🏠'];
+
+      grid.innerHTML = data.venues.map((v, i) => `
+        <div class="venue-card fade-in">
+          <div class="venue-icon">${icons[i % icons.length]}</div>
+          <h3>${v.name}</h3>
+          <p>${v.description}</p>
+          <div class="venue-info-row">
+            <span>👥 До ${v.capacity} гостей</span>
+            <span>₽ ${Number(v.price_per_hour).toLocaleString('ru-RU')} ₽/час</span>
+          </div>
+          <a href="${user ? '/booking.html?venue=' + v.id : '/login.html'}"
+             class="btn btn-primary btn-block">
+            Забронировать
+          </a>
+        </div>
+      `).join('');
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Личный кабинет — Банкетам.Нет</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="/" class="navbar-brand">
+        <i class="fas fa-glass-cheers"></i> Банкетам.Нет
+      </a>
+      <div class="navbar-menu">
+        <a href="/booking.html" class="btn btn-primary btn-sm">
+          <i class="fas fa-plus"></i> Новая заявка
+        </a>
+        <button id="logoutBtn" class="btn btn-outline btn-sm">
+          <i class="fas fa-sign-out-alt"></i> Выйти
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-wrap">
+    <div class="container">
+      <!-- Заголовок кабинета -->
+      <div class="cab-header fade-in">
+        <div class="user-meta">
+          <div class="user-avatar"><i class="fas fa-user-circle"></i></div>
+          <div>
+            <h1 id="userName">...</h1>
+            <p id="userLogin"></p>
+          </div>
+        </div>
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="stat-num" id="totalCount">0</span>
+            <span class="stat-label">Всего заявок</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-num" id="doneCount">0</span>
+            <span class="stat-label">Завершено</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Слайдер -->
+      <div class="slider" style="margin-bottom:40px">
+        <div class="slider-wrapper">
+          <div class="slide"><img src="images/slide1.jpg" alt="Зал">
+            <div class="slide-caption"><h3>Банкетный зал</h3><p>До 150 гостей</p></div>
+          </div>
+          <div class="slide"><img src="images/slide2.jpg" alt="Ресторан">
+            <div class="slide-caption"><h3>Ресторан</h3><p>До 80 гостей</p></div>
+          </div>
+          <div class="slide"><img src="images/slide3.jpg" alt="Летняя веранда">
+            <div class="slide-caption"><h3>Летняя веранда</h3><p>До 60 гостей</p></div>
+          </div>
+          <div class="slide"><img src="images/slide4.jpg" alt="Закрытая веранда">
+            <div class="slide-caption"><h3>Закрытая веранда</h3><p>До 50 гостей</p></div>
+          </div>
+        </div>
+        <button class="slider-btn slider-prev" aria-label="Назад">
+          <i class="fas fa-chevron-left"></i>
+        </button>
+        <button class="slider-btn slider-next" aria-label="Вперёд">
+          <i class="fas fa-chevron-right"></i>
+        </button>
+        <div class="slider-dots"></div>
+      </div>
+
+      <!-- Список заявок -->
+      <div class="sec-head">
+        <h2><i class="fas fa-history"></i> Мои заявки</h2>
+        <a href="/booking.html" class="btn btn-primary btn-sm">
+          <i class="fas fa-plus"></i> Новая заявка
+        </a>
+      </div>
+
+      <div id="bookingsList">
+        <div class="loader-wrap"><div class="loader"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="container">
+      <p>&copy; 2024 Банкетам.Нет</p>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+  <script src="js/cabinet.js"></script>
+</body>
+</html>

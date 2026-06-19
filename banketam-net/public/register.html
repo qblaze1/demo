@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Регистрация — Банкетам.Нет</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="auth-page">
+  <div class="auth-box fade-in">
+    <div class="auth-head">
+      <a href="/" class="auth-logo">🥂 Банкетам.Нет</a>
+      <h1>Создание аккаунта</h1>
+      <p>Заполните все поля</p>
+    </div>
+
+    <div id="alertBox"></div>
+
+    <form id="registerForm" novalidate>
+      <div class="form-group">
+        <label for="login">👤 Логин *</label>
+        <input type="text" id="login" name="login"
+               class="form-control"
+               placeholder="Латиница и цифры, мин. 6 символов"
+               autocomplete="username" required>
+      </div>
+
+      <div class="form-group">
+        <label for="password">🔒 Пароль *</label>
+        <div class="input-wrap">
+          <input type="password" id="password" name="password"
+                 class="form-control" placeholder="Минимум 8 символов"
+                 autocomplete="new-password" required>
+          <button type="button" class="toggle-pwd" data-target="password">👁️</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="password2">🔒 Подтвердите пароль *</label>
+        <div class="input-wrap">
+          <input type="password" id="password2" name="password2"
+                 class="form-control" placeholder="Повторите пароль"
+                 autocomplete="new-password" required>
+          <button type="button" class="toggle-pwd" data-target="password2">👁️</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="full_name">🪪 ФИО *</label>
+        <input type="text" id="full_name" name="full_name"
+               class="form-control" placeholder="Фамилия Имя Отчество"
+               autocomplete="name" required>
+      </div>
+
+      <div class="form-group">
+        <label for="phone">📞 Телефон *</label>
+        <input type="tel" id="phone" name="phone"
+               class="form-control" placeholder="+7(999)123-45-67"
+               autocomplete="tel" required>
+      </div>
+
+      <div class="form-group">
+        <label for="email">📧 E-mail *</label>
+        <input type="email" id="email" name="email"
+               class="form-control" placeholder="example@mail.ru"
+               autocomplete="email" required>
+      </div>
+
+      <button type="submit" id="submitBtn" class="btn btn-primary btn-block">
+        ➕ Зарегистрироваться
+      </button>
+    </form>
+
+    <div class="auth-foot">
+      Уже зарегистрированы? <a href="/login.html">Войти</a>
+    </div>
+  </div>
+
+  <script src="js/main.js"></script>
+  <script src="js/register.js"></script>
+</body>
+</html>
