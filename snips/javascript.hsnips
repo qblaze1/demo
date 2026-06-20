@@ -1,0 +1,629 @@
+snippet authjs "HTML structure" wA
+// Проверка авторизации
+function requireLogin(req, res, next) {
+  if (!req.session?.user) {
+    return res.status(401).json({ error: 'Требуется авторизация' });
+  }
+  next();
+}
+
+// Проверка роли администратора
+function requireAdmin(req, res, next) {
+  if (!req.session?.user || req.session.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Доступ запрещён' });
+  }
+  next();
+}
+
+module.exports = { requireLogin, requireAdmin };
+endsnippet;
+snippet adminjs "HTML structure" wA
+const express = require('express');
+const db      = require('../db');
+const { requireAdmin } = require('../middleware/auth');
+const router  = express.Router();
+
+// ── Все заявки с фильтрами, сортировкой, пагинацией ──────
+router.get('/bookings', requireAdmin, async (req, res) => {
+  try {
+    const {
+      status, venue, search,
+      sort  = 'created_at',
+      order = 'DESC',
+      page  = 1,
+      per_page = 10,
+    } = req.query;
+
+    // Белый список
+    const SORTS  = ['id','created_at','banquet_date','status','full_name'];
+    const ORDERS = ['ASC','DESC'];
+    const safeSort  = SORTS.includes(sort)   ? sort  : 'created_at';
+    const safeOrder = ORDERS.includes(order.toUpperCase())
+                      ? order.toUpperCase() : 'DESC';
+
+    const conditions = [];
+    const params     = [];
+    let   pi         = 1;
+
+    if (status && ['new','appointed','completed'].includes(status)) {
+      conditions.push(`b.status = $${pi++}`);
+      params.push(status);
+    }
+
+    if (venue && !isNaN(Number(venue))) {
+      conditions.push(`b.venue_id = $${pi++}`);
+      params.push(Number(venue));
+    }
+
+    if (search) {
+      conditions.push(
+        `(u.full_name ILIKE $${pi} OR u.login ILIKE $${pi} OR u.email ILIKE $${pi})`
+      );
+      params.push(`%${search}%`);
+      pi++;
+    }
+
+    const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
+
+    // Общее количество
+    const countResult = await db.query(
+      `SELECT COUNT(*) FROM bookings b
+       JOIN users  u ON b.user_id  = u.id
+       JOIN venues v ON b.venue_id = v.id
+       ${where}`,
+      params
+    );
+    const total    = parseInt(countResult.rows[0].count, 10);
+    const perPage  = Math.min(Math.max(parseInt(per_page, 10) || 10, 1), 100);
+    const offset   = (Math.max(parseInt(page, 10) || 1, 1) - 1) * perPage;
+
+    // Данные
+    const sortCol = safeSort === 'full_name' ? 'u.full_name' : `b.${safeSort}`;
+    const dataResult = await db.query(
+      `SELECT
+         b.id, b.banquet_date, b.banquet_time, b.payment_method,
+         b.status, b.created_at,
+         u.full_name, u.login, u.phone, u.email,
+         v.name AS venue_name
+       FROM bookings b
+       JOIN users  u ON b.user_id  = u.id
+       JOIN venues v ON b.venue_id = v.id
+       ${where}
+       ORDER BY ${sortCol} ${safeOrder}
+       LIMIT $${pi} OFFSET $${pi + 1}`,
+      [...params, perPage, offset]
+    );
+
+    res.json({
+      bookings:    dataResult.rows,
+      total,
+      page:        parseInt(page, 10) || 1,
+      total_pages: Math.ceil(total / perPage),
+      per_page:    perPage,
+    });
+
+  } catch (err) {
+    console.error('Ошибка получения заявок (admin):', err);
+    res.status(500).json({ error: 'Внутренняя ошибка сервера' });
+  }
+});
+
+// ── Изменить статус заявки ───────────────────────────────
+router.patch('/bookings/:id/status', requireAdmin, async (req, res) => {
+  try {
+    const bookingId = parseInt(req.params.id, 10);
+    const { status } = req.body;
+
+    const allowed = ['new', 'appointed', 'completed'];
+    if (!allowed.includes(status)) {
+      return res.status(422).json({ error: 'Недопустимый статус' });
+    }
+
+    const result = await db.query(
+      `UPDATE bookings SET status = $1
+       WHERE id = $2
+       RETURNING id, status`,
+      [status, bookingId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Заявка не найдена' });
+    }
+
+    res.json({
+      message: 'Статус обновлён',
+      booking: result.rows[0]
+    });
+
+  } catch (err) {
+    console.error('Ошибка обновления статуса:', err);
+    res.status(500).json({ error: 'Внутренняя ошибка сервера' });
+  }
+});
+
+// ── Статистика ────────────────────────────────────────────
+router.get('/stats', requireAdmin, async (req, res) => {
+  try {
+    const result = await db.query(
+      `SELECT
+         COUNT(*)                              AS total,
+         COUNT(*) FILTER (WHERE status='new')       AS new_count,
+         COUNT(*) FILTER (WHERE status='appointed') AS appointed_count,
+         COUNT(*) FILTER (WHERE status='completed') AS completed_count
+       FROM bookings`
+    );
+    res.json({ stats: result.rows[0] });
+  } catch (err) {
+    console.error('Ошибка статистики:', err);
+    res.status(500).json({ error: 'Внутренняя ошибка сервера' });
+  }
+});
+
+// ── Список помещений для фильтра ─────────────────────────
+router.get('/venues', requireAdmin, async (req, res) => {
+  try {
+    const result = await db.query('SELECT * FROM venues ORDER BY id');
+    res.json({ venues: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+module.exports = router;
+endsnippet;
+snippet authjs2 "HTML structure" wA
+const express  = require('express');
+const bcrypt = require('bcryptjs');
+const db       = require('../db');
+const router   = express.Router();
+
+// ── Регистрация ──────────────────────────────────────────
+router.post('/register', async (req, res) => {
+  try {
+    const { login, password, full_name, phone, email } = req.body;
+
+    // Валидация
+    const errors = {};
+
+    if (!login || !/^[a-zA-Z0-9]{6,}$/.test(login)) {
+      errors.login = 'Логин: только латиница и цифры, минимум 6 символов';
+    }
+
+    if (!password || password.length < 8) {
+      errors.password = 'Пароль должен содержать минимум 8 символов';
+    }
+
+    if (!full_name || full_name.trim().length < 5) {
+      errors.full_name = 'Введите полное ФИО';
+    }
+
+    if (!phone || !/^[\+\d][\d\s\-\(\)]{8,18}$/.test(phone)) {
+      errors.phone = 'Введите корректный номер телефона';
+    }
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errors.email = 'Введите корректный e-mail';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      return res.status(422).json({ errors });
+    }
+
+    // Проверка уникальности логина
+    const existing = await db.query(
+      'SELECT id FROM users WHERE login = $1',
+      [login]
+    );
+
+    if (existing.rows.length > 0) {
+      return res.status(409).json({
+        errors: { login: 'Этот логин уже занят' }
+      });
+    }
+
+    // Хеширование пароля
+    const hashed = await bcrypt.hash(password, 10);
+
+    // Сохранение пользователя
+    const result = await db.query(
+      `INSERT INTO users (login, password, full_name, phone, email)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, login, full_name, role`,
+      [login, hashed, full_name.trim(), phone.trim(), email.trim()]
+    );
+
+    const user = result.rows[0];
+
+    // Автологин после регистрации
+    req.session.user = {
+      id:        user.id,
+      login:     user.login,
+      full_name: user.full_name,
+      role:      user.role,
+    };
+
+    res.status(201).json({
+      message: 'Регистрация прошла успешно',
+      user: {
+        id:        user.id,
+        login:     user.login,
+        full_name: user.full_name,
+        role:      user.role,
+      }
+    });
+
+  } catch (err) {
+    console.error('Ошибка регистрации:', err);
+    res.status(500).json({ error: 'Внутренняя ошибка сервера' });
+  }
+});
+
+// ── Вход ─────────────────────────────────────────────────
+router.post('/login', async (req, res) => {
+  try {
+    const { login, password } = req.body;
+
+    if (!login || !password) {
+      return res.status(422).json({
+        errors: {
+          login:    !login    ? 'Введите логин'  : undefined,
+          password: !password ? 'Введите пароль' : undefined,
+        }
+      });
+    }
+
+    const result = await db.query(
+      `SELECT id, login, password, full_name, role
+       FROM users WHERE login = $1 LIMIT 1`,
+      [login]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(401).json({
+        error: 'Неверный логин или пароль'
+      });
+    }
+
+    const user = result.rows[0];
+    const match = await bcrypt.compare(password, user.password);
+
+    if (!match) {
+      return res.status(401).json({
+        error: 'Неверный логин или пароль'
+      });
+    }
+
+    req.session.user = {
+      id:        user.id,
+      login:     user.login,
+      full_name: user.full_name,
+      role:      user.role,
+    };
+
+    res.json({
+      message: 'Вход выполнен',
+      user: {
+        id:        user.id,
+        login:     user.login,
+        full_name: user.full_name,
+        role:      user.role,
+      }
+    });
+
+  } catch (err) {
+    console.error('Ошибка входа:', err);
+    res.status(500).json({ error: 'Внутренняя ошибка сервера' });
+  }
+});
+
+// ── Выход ────────────────────────────────────────────────
+router.post('/logout', (req, res) => {
+  req.session.destroy(() => {
+    res.json({ message: 'Выход выполнен' });
+  });
+});
+
+// ── Текущий пользователь ─────────────────────────────────
+router.get('/me', (req, res) => {
+  if (req.session?.user) {
+    res.json({ user: req.session.user });
+  } else {
+    res.status(401).json({ error: 'Не авторизован' });
+  }
+});
+
+module.exports = router;
+endsnippet
+snippet bookingjs "HTML structure" wA
+const express = require('express');
+const db      = require('../db');
+const { requireLogin } = require('../middleware/auth');
+const router  = express.Router();
+
+// ── Создать заявку ────────────────────────────────────────
+router.post('/', requireLogin, async (req, res) => {
+  try {
+    const { venue_id, banquet_date, banquet_time, payment_method } = req.body;
+    const userId = req.session.user.id;
+
+    const errors = {};
+
+    if (!venue_id) errors.venue_id = 'Выберите помещение';
+
+    // Валидация даты (ДД.ММ.ГГГГ)
+    if (!banquet_date) {
+      errors.banquet_date = 'Укажите дату банкета';
+    } else {
+      const parts = banquet_date.split('.');
+      if (parts.length !== 3) {
+        errors.banquet_date = 'Формат даты: ДД.ММ.ГГГГ';
+      } else {
+        const [d, m, y] = parts.map(Number);
+        const date = new Date(y, m - 1, d);
+        if (
+          date.getFullYear() !== y ||
+          date.getMonth()    !== m - 1 ||
+          date.getDate()     !== d
+        ) {
+          errors.banquet_date = 'Введите корректную дату';
+        } else if (date < new Date(new Date().setHours(0, 0, 0, 0))) {
+          errors.banquet_date = 'Дата не может быть в прошлом';
+        }
+      }
+    }
+
+    if (!banquet_time) errors.banquet_time = 'Укажите время начала';
+
+    const allowedPayments = ['cash', 'card', 'transfer'];
+    if (!payment_method || !allowedPayments.includes(payment_method)) {
+      errors.payment_method = 'Выберите способ оплаты';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      return res.status(422).json({ errors });
+    }
+
+    // Проверяем, что помещение существует
+    const venueCheck = await db.query(
+      'SELECT id FROM venues WHERE id = $1', [venue_id]
+    );
+    if (venueCheck.rows.length === 0) {
+      return res.status(422).json({
+        errors: { venue_id: 'Выбранное помещение не найдено' }
+      });
+    }
+
+    // Конвертация ДД.ММ.ГГГГ → ГГГГ-ММ-ДД
+    const [d, m, y] = banquet_date.split('.');
+    const sqlDate = `${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;
+
+    const result = await db.query(
+      `INSERT INTO bookings (user_id, venue_id, banquet_date, banquet_time, payment_method)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [userId, venue_id, sqlDate, banquet_time, payment_method]
+    );
+
+    res.status(201).json({
+      message: 'Заявка успешно создана',
+      booking: result.rows[0]
+    });
+
+  } catch (err) {
+    console.error('Ошибка создания заявки:', err);
+    res.status(500).json({ error: 'Внутренняя ошибка сервера' });
+  }
+});
+
+// ── Мои заявки ────────────────────────────────────────────
+router.get('/my', requireLogin, async (req, res) => {
+  try {
+    const userId = req.session.user.id;
+
+    const result = await db.query(
+      `SELECT
+         b.id,
+         b.banquet_date,
+         b.banquet_time,
+         b.payment_method,
+         b.status,
+         b.created_at,
+         v.name  AS venue_name,
+         r.id    AS review_id,
+         r.rating,
+         r.comment,
+         r.created_at AS review_date
+       FROM bookings b
+       JOIN venues  v ON b.venue_id  = v.id
+       LEFT JOIN reviews r ON b.id  = r.booking_id
+       WHERE b.user_id = $1
+       ORDER BY b.created_at DESC`,
+      [userId]
+    );
+
+    res.json({ bookings: result.rows });
+
+  } catch (err) {
+    console.error('Ошибка получения заявок:', err);
+    res.status(500).json({ error: 'Внутренняя ошибка сервера' });
+  }
+});
+
+// ── Список помещений ─────────────────────────────────────
+router.get('/venues', async (req, res) => {
+  try {
+    const result = await db.query('SELECT * FROM venues ORDER BY id');
+    res.json({ venues: result.rows });
+  } catch (err) {
+    console.error('Ошибка получения помещений:', err);
+    res.status(500).json({ error: 'Внутренняя ошибка сервера' });
+  }
+});
+
+module.exports = router;
+endsnippet
+snippet reviewsjs "HTML structure" wA
+const express = require('express');
+const db      = require('../db');
+const { requireLogin } = require('../middleware/auth');
+const router  = express.Router();
+
+// ── Добавить отзыв ────────────────────────────────────────
+router.post('/', requireLogin, async (req, res) => {
+  try {
+    const { booking_id, rating, comment } = req.body;
+    const userId = req.session.user.id;
+
+    const errors = {};
+
+    if (!booking_id)               errors.booking_id = 'Не указана заявка';
+    if (!rating || rating < 1 || rating > 5) errors.rating = 'Оценка от 1 до 5';
+    if (!comment || !comment.trim()) errors.comment = 'Напишите отзыв';
+
+    if (Object.keys(errors).length > 0) {
+      return res.status(422).json({ errors });
+    }
+
+    // Проверка: заявка принадлежит пользователю и статус позволяет
+    const bookingCheck = await db.query(
+      `SELECT id FROM bookings
+       WHERE id = $1 AND user_id = $2
+         AND status IN ('appointed','completed')`,
+      [booking_id, userId]
+    );
+
+    if (bookingCheck.rows.length === 0) {
+      return res.status(403).json({
+        error: 'Невозможно оставить отзыв для этой заявки'
+      });
+    }
+
+    // Проверка: нет ли уже отзыва
+    const reviewCheck = await db.query(
+      'SELECT id FROM reviews WHERE booking_id = $1',
+      [booking_id]
+    );
+
+    if (reviewCheck.rows.length > 0) {
+      return res.status(409).json({
+        error: 'Вы уже оставили отзыв для этой заявки'
+      });
+    }
+
+    const result = await db.query(
+      `INSERT INTO reviews (booking_id, user_id, rating, comment)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *`,
+      [booking_id, userId, rating, comment.trim()]
+    );
+
+    res.status(201).json({
+      message: 'Отзыв добавлен',
+      review: result.rows[0]
+    });
+
+  } catch (err) {
+    console.error('Ошибка добавления отзыва:', err);
+    res.status(500).json({ error: 'Внутренняя ошибка сервера' });
+  }
+});
+
+module.exports = router;
+endsnippet
+snippet dbjs "HTML structure" wA
+const { Pool } = require('pg');
+require('dotenv').config();
+
+const pool = new Pool({
+  host:     process.env.DB_HOST,
+  port:     process.env.DB_PORT,
+  database: process.env.DB_NAME,
+  user:     process.env.DB_USER,
+  password: process.env.DB_PASS,
+});
+
+pool.on('connect', () => {
+  console.log('✅ PostgreSQL подключён');
+});
+
+pool.on('error', (err) => {
+  console.error('❌ Ошибка PostgreSQL:', err.message);
+});
+
+module.exports = {
+  query: (text, params) => pool.query(text, params),
+  pool,
+};
+endsnippet
+snippet indexjs "HTML structure" wA
+require('dotenv').config();
+
+const express = require('express');
+const session = require('express-session');
+const path    = require('path');
+const bcrypt = require('bcryptjs');
+const db      = require('./db');
+
+const authRoutes     = require('./routes/auth');
+const bookingRoutes  = require('./routes/bookings');
+const reviewRoutes   = require('./routes/reviews');
+const adminRoutes    = require('./routes/admin');
+
+const app  = express();
+const PORT = process.env.PORT || 3000;
+
+// ── Middleware ────────────────────────────────────────────
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+app.use(session({
+  secret:            process.env.SESSION_SECRET,
+  resave:            false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    maxAge:   1000 * 60 * 60 * 24, // 24 часа
+  }
+}));
+
+app.use(express.static(path.join(__dirname, '../public')));
+
+// ── API маршруты ──────────────────────────────────────────
+app.use('/api/auth',     authRoutes);
+app.use('/api/bookings', bookingRoutes);
+app.use('/api/reviews',  reviewRoutes);
+app.use('/api/admin',    adminRoutes);
+
+// ── SPA fallback ──────────────────────────────────────────
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, '../public/index.html'));
+});
+
+// ── Инициализация администратора ──────────────────────────
+async function seedAdmin() {
+  try {
+    // Удали старого админа с неправильным хешем
+    await db.query("DELETE FROM users WHERE login = 'Admin26'");
+
+    // Создай заново с правильным хешем
+    const bcrypt = require('bcryptjs');
+    const hash = await bcrypt.hash('Demo20', 10);
+
+    await db.query(
+      `INSERT INTO users (login, password, full_name, phone, email, role)
+       VALUES ('Admin26', $1, 'Администратор', '+7(000)000-00-00',
+               'admin@banketam.net', 'admin')`,
+      [hash]
+    );
+    console.log('✅ Администратор Admin26 создан с паролем Demo20');
+
+  } catch (err) {
+    console.error('Ошибка создания администратора:', err.message);
+  }
+}
+// ── Запуск сервера ────────────────────────────────────────
+app.listen(PORT, async () => {
+  console.log(`🚀 Сервер запущен: http://localhost:${PORT}`);
+  await seedAdmin();
+});
+endsnippet

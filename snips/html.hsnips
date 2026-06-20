@@ -1,0 +1,684 @@
+snippet admin1 "HTML structure" wA
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Панель администратора — Банкетам.Нет</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="admin-body">
+
+  <nav class="navbar navbar-admin">
+    <div class="container">
+      <a href="/" class="navbar-brand">🥂 Банкетам.Нет</a>
+      <div class="navbar-menu">
+        <span style="color:rgba(255,255,255,.7);font-size:.85rem">
+          🛡️ <span id="adminName">Администратор</span>
+        </span>
+        <button id="logoutBtn" class="btn btn-outline btn-sm"
+                style="border-color:rgba(255,255,255,.4);color:#fff">
+          🚪 Выйти
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="admin-layout">
+
+    <aside class="sidebar">
+      <a href="admin.html" class="sidebar-link active">📋 Все заявки</a>
+      <a href="admin.html?status=new" class="sidebar-link">
+        🔔 Новые
+        <span class="sidebar-badge" id="newBadge" style="display:none">0</span>
+      </a>
+      <a href="admin.html?status=appointed" class="sidebar-link">📅 Назначенные</a>
+      <a href="admin.html?status=completed" class="sidebar-link">✅ Завершённые</a>
+    </aside>
+
+    <main class="admin-main">
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon si-blue">📋</div>
+          <div>
+            <div class="stat-num" id="statTotal" data-val="0">0</div>
+            <div class="stat-label">Всего заявок</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon si-cyan">🔔</div>
+          <div>
+            <div class="stat-num" id="statNew" data-val="0">0</div>
+            <div class="stat-label">Новых</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon si-yell">📅</div>
+          <div>
+            <div class="stat-num" id="statAppointed" data-val="0">0</div>
+            <div class="stat-label">Назначено</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon si-green">✅</div>
+          <div>
+            <div class="stat-num" id="statCompleted" data-val="0">0</div>
+            <div class="stat-label">Завершено</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="adminAlert"></div>
+
+      <div class="filters-bar">
+        <form id="filterForm">
+          <div class="filters-row">
+            <div class="form-group">
+              <input type="text" id="filterSearch" class="form-control"
+                     placeholder="Поиск по ФИО, логину, email...">
+            </div>
+            <div class="form-group">
+              <select id="filterStatus" class="form-control">
+                <option value="">Все статусы</option>
+                <option value="new">Новая</option>
+                <option value="appointed">Банкет назначен</option>
+                <option value="completed">Банкет завершен</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <select id="filterVenue" class="form-control">
+                <option value="">Все помещения</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary">🔍 Найти</button>
+            <button type="button" id="resetBtn" class="btn btn-outline">❌ Сброс</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="table-box">
+        <div class="table-box-head">
+          <h2>Заявки <span id="tableCounter" style="font-weight:400;color:var(--gray)"></span></h2>
+        </div>
+
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th data-sort="id">№ <i class="sort-icon">⬍</i></th>
+                <th data-sort="full_name">Клиент <i class="sort-icon">⬍</i></th>
+                <th>Помещение</th>
+                <th data-sort="banquet_date">Дата <i class="sort-icon">⬍</i></th>
+                <th>Оплата</th>
+                <th data-sort="status">Статус <i class="sort-icon">⬍</i></th>
+                <th>Действия</th>
+              </tr>
+            </thead>
+            <tbody id="bookingsList">
+              <tr>
+                <td colspan="7">
+                  <div class="loader-wrap"><div class="loader"></div></div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div id="noData" class="empty" style="display:none">
+          <div style="font-size:3rem;opacity:.3;margin-bottom:16px">📭</div>
+          <h3>Заявок не найдено</h3>
+          <p>Попробуйте изменить параметры поиска</p>
+        </div>
+
+        <div id="pagination" class="pagination"></div>
+      </div>
+
+    </main>
+  </div>
+
+  <div class="overlay" id="statusOverlay">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>✏️ Изменить статус заявки</h3>
+        <button class="modal-close" id="closeModal">❌</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-info" id="modalInfo"></p>
+        <div class="status-opts">
+          <label class="status-opt">
+            <input type="radio" name="newStatus" value="new">
+            <span class="badge badge-info">🔔 Новая</span>
+          </label>
+          <label class="status-opt">
+            <input type="radio" name="newStatus" value="appointed">
+            <span class="badge badge-warning">📅 Банкет назначен</span>
+          </label>
+          <label class="status-opt">
+            <input type="radio" name="newStatus" value="completed">
+            <span class="badge badge-success">✅ Банкет завершен</span>
+          </label>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-primary" id="saveStatus">💾 Сохранить</button>
+          <button class="btn btn-outline" id="cancelModal">Отмена</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/main.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
+endsnippet;
+snippet booking1 "HTML structure" wA
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Оформление заявки — Банкетам.Нет</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="/" class="navbar-brand">🥂 Банкетам.Нет</a>
+      <div class="navbar-menu">
+        <a href="/cabinet.html" class="btn btn-outline btn-sm">👤 Кабинет</a>
+        <button id="logoutBtn" class="btn btn-outline btn-sm">🚪 Выйти</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-wrap">
+    <div class="container">
+      <div class="booking-grid">
+
+        <div class="booking-form-box fade-in">
+          <div class="form-head">
+            <h1>📅 Оформление заявки</h1>
+            <p>Заполните форму для бронирования зала</p>
+          </div>
+
+          <div id="alertBox"></div>
+
+          <form id="bookingForm" novalidate>
+            <div class="form-group">
+              <label for="venue_id">🏛️ Помещение *</label>
+              <select id="venue_id" name="venue_id" class="form-control" required>
+                <option value="">— Выберите помещение —</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="banquet_date">📅 Дата банкета *</label>
+              <input type="text" id="banquet_date" name="banquet_date"
+                     class="form-control date-input"
+                     placeholder="ДД.ММ.ГГГГ" maxlength="10" required>
+            </div>
+
+            <div class="form-group">
+              <label for="banquet_time">⏰ Время начала *</label>
+              <select id="banquet_time" name="banquet_time" class="form-control" required>
+                <option value="">— Выберите время —</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="payment_method">💳 Способ оплаты *</label>
+              <select id="payment_method" name="payment_method" class="form-control" required>
+                <option value="">— Выберите способ —</option>
+                <option value="cash">💵 Наличные</option>
+                <option value="card">💳 Банковская карта</option>
+                <option value="transfer">🏦 Безналичный перевод</option>
+              </select>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" id="submitBtn" class="btn btn-primary">
+                📨 Отправить заявку
+              </button>
+              <a href="/cabinet.html" class="btn btn-outline">◀ Назад</a>
+            </div>
+          </form>
+        </div>
+
+        <div class="venues-aside fade-in">
+          <h3>ℹ️ Наши помещения</h3>
+          <div id="venuesAside">
+            <div class="loader-wrap"><div class="loader"></div></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="container"><p>&copy; 2024 Банкетам.Нет</p></div>
+  </footer>
+
+  <script src="js/main.js"></script>
+  <script src="js/booking.js"></script>
+</body>
+</html>
+endsnippet;
+snippet cabinet1 "HTML structure" wA
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Личный кабинет — Банкетам.Нет</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <a href="/" class="navbar-brand">
+        <i class="fas fa-glass-cheers"></i> Банкетам.Нет
+      </a>
+      <div class="navbar-menu">
+        <a href="/booking.html" class="btn btn-primary btn-sm">
+          <i class="fas fa-plus"></i> Новая заявка
+        </a>
+        <button id="logoutBtn" class="btn btn-outline btn-sm">
+          <i class="fas fa-sign-out-alt"></i> Выйти
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-wrap">
+    <div class="container">
+      <!-- Заголовок кабинета -->
+      <div class="cab-header fade-in">
+        <div class="user-meta">
+          <div class="user-avatar"><i class="fas fa-user-circle"></i></div>
+          <div>
+            <h1 id="userName">...</h1>
+            <p id="userLogin"></p>
+          </div>
+        </div>
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="stat-num" id="totalCount">0</span>
+            <span class="stat-label">Всего заявок</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-num" id="doneCount">0</span>
+            <span class="stat-label">Завершено</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Слайдер -->
+      <div class="slider" style="margin-bottom:40px">
+        <div class="slider-wrapper">
+          <div class="slide"><img src="images/slide1.jpg" alt="Зал">
+            <div class="slide-caption"><h3>Банкетный зал</h3><p>До 150 гостей</p></div>
+          </div>
+          <div class="slide"><img src="images/slide2.jpg" alt="Ресторан">
+            <div class="slide-caption"><h3>Ресторан</h3><p>До 80 гостей</p></div>
+          </div>
+          <div class="slide"><img src="images/slide3.jpg" alt="Летняя веранда">
+            <div class="slide-caption"><h3>Летняя веранда</h3><p>До 60 гостей</p></div>
+          </div>
+          <div class="slide"><img src="images/slide4.jpg" alt="Закрытая веранда">
+            <div class="slide-caption"><h3>Закрытая веранда</h3><p>До 50 гостей</p></div>
+          </div>
+        </div>
+        <button class="slider-btn slider-prev" aria-label="Назад">
+          <i class="fas fa-chevron-left"></i>
+        </button>
+        <button class="slider-btn slider-next" aria-label="Вперёд">
+          <i class="fas fa-chevron-right"></i>
+        </button>
+        <div class="slider-dots"></div>
+      </div>
+
+      <!-- Список заявок -->
+      <div class="sec-head">
+        <h2><i class="fas fa-history"></i> Мои заявки</h2>
+        <a href="/booking.html" class="btn btn-primary btn-sm">
+          <i class="fas fa-plus"></i> Новая заявка
+        </a>
+      </div>
+
+      <div id="bookingsList">
+        <div class="loader-wrap"><div class="loader"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="container">
+      <p>&copy; 2024 Банкетам.Нет</p>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+  <script src="js/cabinet.js"></script>
+</body>
+</html>
+endsnippet
+snippet index1 "HTML structure" wA
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Банкетам.Нет — Бронирование банкетных залов</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <nav class="navbar">
+    <div class="container">
+      <a href="/" class="navbar-brand">
+        🥂 Банкетам.Нет
+      </a>
+      <div class="navbar-menu" id="navMenu"></div>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div class="hero-content">
+      <h1 class="fade-in">Идеальное место для вашего банкета</h1>
+      <p class="fade-in">Выбирайте из широкого ассортимента помещений и бронируйте онлайн</p>
+      <div id="heroBtns" class="fade-in"></div>
+    </div>
+  </section>
+
+  <section class="slider-section">
+    <div class="container">
+      <h2 class="section-title">Наши помещения</h2>
+      <div class="slider">
+        <div class="slider-wrapper">
+          <div class="slide">
+            <img src="images/slide1.jpg" alt="Банкетный зал">
+            <div class="slide-caption">
+              <h3>Банкетный зал</h3>
+              <p>До 150 гостей</p>
+            </div>
+          </div>
+          <div class="slide">
+            <img src="images/slide2.jpg" alt="Ресторан">
+            <div class="slide-caption">
+              <h3>Ресторан</h3>
+              <p>До 80 гостей</p>
+            </div>
+          </div>
+          <div class="slide">
+            <img src="images/slide3.jpg" alt="Летняя веранда">
+            <div class="slide-caption">
+              <h3>Летняя веранда</h3>
+              <p>До 60 гостей</p>
+            </div>
+          </div>
+          <div class="slide">
+            <img src="images/slide4.jpg" alt="Закрытая веранда">
+            <div class="slide-caption">
+              <h3>Закрытая веранда</h3>
+              <p>До 50 гостей</p>
+            </div>
+          </div>
+        </div>
+        <button class="slider-btn slider-prev" aria-label="Назад">&#9664;</button>
+        <button class="slider-btn slider-next" aria-label="Вперёд">&#9654;</button>
+        <div class="slider-dots"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="venues-section">
+    <div class="container">
+      <h2 class="section-title">Доступные залы</h2>
+      <div class="venues-grid" id="venuesGrid">
+        <div class="loader-wrap" style="grid-column:1/-1">
+          <div class="loader"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section style="padding:60px 0; background:#fff;">
+    <div class="container">
+      <h2 class="section-title">Почему выбирают нас</h2>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:24px; margin-top:40px;">
+        <div class="venue-card">
+          <div class="venue-icon">⭐</div>
+          <h3>Лучшие залы</h3>
+          <p>4 уникальных помещения на любой вкус и бюджет</p>
+        </div>
+        <div class="venue-card">
+          <div class="venue-icon">🖱️</div>
+          <h3>Онлайн бронирование</h3>
+          <p>Оформите заявку за 2 минуты не выходя из дома</p>
+        </div>
+        <div class="venue-card">
+          <div class="venue-icon">🎧</div>
+          <h3>Поддержка 24/7</h3>
+          <p>Наши менеджеры всегда готовы помочь</p>
+        </div>
+        <div class="venue-card">
+          <div class="venue-icon">🛡️</div>
+          <h3>Надёжность</h3>
+          <p>Более 500 успешных банкетов проведено</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container">
+      <p>🥂 &copy; 2024 Банкетам.Нет. Все права защищены.</p>
+      <p style="margin-top:8px">
+        📞 +7(800)000-00-00 &nbsp;|&nbsp; 📧 info@banketam.net
+      </p>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+
+      const navMenu  = document.getElementById('navMenu');
+      const heroBtns = document.getElementById('heroBtns');
+      const user     = await getMe();
+
+      if (user) {
+        navMenu.innerHTML = `
+          <a href="/cabinet.html" class="btn btn-outline btn-sm">👤 Кабинет</a>
+          ${user.role === 'admin' ? `<a href="/admin.html" class="btn btn-warning btn-sm">⚙️ Панель</a>` : ''}
+          <button id="logoutBtn" class="btn btn-danger btn-sm">🚪 Выйти</button>
+        `;
+        heroBtns.innerHTML = `
+          <a href="/booking.html" class="btn btn-primary btn-lg anim-bounce">📅 Забронировать сейчас</a>
+          <a href="/cabinet.html" class="btn btn-outline btn-lg" style="border-color:#fff;color:#fff;margin-left:12px">🕐 Мои заявки</a>
+        `;
+        document.getElementById('logoutBtn')?.addEventListener('click', async () => {
+          await api.post('/api/auth/logout');
+          window.location.reload();
+        });
+      } else {
+        navMenu.innerHTML = `
+          <a href="/login.html" class="btn btn-outline btn-sm">🔑 Войти</a>
+          <a href="/register.html" class="btn btn-primary btn-sm">➕ Регистрация</a>
+        `;
+        heroBtns.innerHTML = `
+          <a href="/register.html" class="btn btn-primary btn-lg anim-bounce">⭐ Начать бронирование</a>
+          <a href="/login.html" class="btn btn-outline btn-lg" style="border-color:#fff;color:#fff;margin-left:12px">🔑 Войти</a>
+        `;
+      }
+
+      const grid = document.getElementById('venuesGrid');
+      const { ok, data } = await api.get('/api/bookings/venues');
+
+      if (!ok) {
+        grid.innerHTML = `<div class="alert alert-danger" style="grid-column:1/-1">Не удалось загрузить помещения</div>`;
+        return;
+      }
+
+      const icons = ['🚪', '🍽️', '☀️', '🏠'];
+
+      grid.innerHTML = data.venues.map((v, i) => `
+        <div class="venue-card fade-in">
+          <div class="venue-icon">${icons[i % icons.length]}</div>
+          <h3>${v.name}</h3>
+          <p>${v.description}</p>
+          <div class="venue-info-row">
+            <span>👥 До ${v.capacity} гостей</span>
+            <span>₽ ${Number(v.price_per_hour).toLocaleString('ru-RU')} ₽/час</span>
+          </div>
+          <a href="${user ? '/booking.html?venue=' + v.id : '/login.html'}"
+             class="btn btn-primary btn-block">
+            Забронировать
+          </a>
+        </div>
+      `).join('');
+    });
+  </script>
+</body>
+</html>
+endsnippet
+snippet login1 "HTML structure" wA
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вход — Банкетам.Нет</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="auth-page">
+  <div class="auth-box fade-in">
+    <div class="auth-head">
+      <a href="/" class="auth-logo">🥂 Банкетам.Нет</a>
+      <h1>Вход в аккаунт</h1>
+      <p>Введите данные для входа</p>
+    </div>
+
+    <div id="alertBox"></div>
+
+    <form id="loginForm" novalidate>
+      <div class="form-group">
+        <label for="login">👤 Логин</label>
+        <input type="text" id="login" name="login"
+               class="form-control" placeholder="Введите логин"
+               autocomplete="username" required>
+      </div>
+
+      <div class="form-group">
+        <label for="password">🔒 Пароль</label>
+        <div class="input-wrap">
+          <input type="password" id="password" name="password"
+                 class="form-control" placeholder="Введите пароль"
+                 autocomplete="current-password" required>
+          <button type="button" class="toggle-pwd" data-target="password">👁️</button>
+        </div>
+      </div>
+
+      <button type="submit" id="submitBtn" class="btn btn-primary btn-block">
+        🔑 Войти
+      </button>
+    </form>
+
+    <div class="auth-foot">
+      Ещё не зарегистрированы? <a href="/register.html">Регистрация</a>
+    </div>
+  </div>
+
+  <script src="js/main.js"></script>
+  <script src="js/login.js"></script>
+</body>
+</html>
+endsnippet
+snippet register1 "HTML structure" wA
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Регистрация — Банкетам.Нет</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="auth-page">
+  <div class="auth-box fade-in">
+    <div class="auth-head">
+      <a href="/" class="auth-logo">🥂 Банкетам.Нет</a>
+      <h1>Создание аккаунта</h1>
+      <p>Заполните все поля</p>
+    </div>
+
+    <div id="alertBox"></div>
+
+    <form id="registerForm" novalidate>
+      <div class="form-group">
+        <label for="login">👤 Логин *</label>
+        <input type="text" id="login" name="login"
+               class="form-control"
+               placeholder="Латиница и цифры, мин. 6 символов"
+               autocomplete="username" required>
+      </div>
+
+      <div class="form-group">
+        <label for="password">🔒 Пароль *</label>
+        <div class="input-wrap">
+          <input type="password" id="password" name="password"
+                 class="form-control" placeholder="Минимум 8 символов"
+                 autocomplete="new-password" required>
+          <button type="button" class="toggle-pwd" data-target="password">👁️</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="password2">🔒 Подтвердите пароль *</label>
+        <div class="input-wrap">
+          <input type="password" id="password2" name="password2"
+                 class="form-control" placeholder="Повторите пароль"
+                 autocomplete="new-password" required>
+          <button type="button" class="toggle-pwd" data-target="password2">👁️</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="full_name">🪪 ФИО *</label>
+        <input type="text" id="full_name" name="full_name"
+               class="form-control" placeholder="Фамилия Имя Отчество"
+               autocomplete="name" required>
+      </div>
+
+      <div class="form-group">
+        <label for="phone">📞 Телефон *</label>
+        <input type="tel" id="phone" name="phone"
+               class="form-control" placeholder="+7(999)123-45-67"
+               autocomplete="tel" required>
+      </div>
+
+      <div class="form-group">
+        <label for="email">📧 E-mail *</label>
+        <input type="email" id="email" name="email"
+               class="form-control" placeholder="example@mail.ru"
+               autocomplete="email" required>
+      </div>
+
+      <button type="submit" id="submitBtn" class="btn btn-primary btn-block">
+        ➕ Зарегистрироваться
+      </button>
+    </form>
+
+    <div class="auth-foot">
+      Уже зарегистрированы? <a href="/login.html">Войти</a>
+    </div>
+  </div>
+
+  <script src="js/main.js"></script>
+  <script src="js/register.js"></script>
+</body>
+</html>
+endsnippet
